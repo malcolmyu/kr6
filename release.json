@@ -1,1 +1,1 @@
-{"sourceCommit": "7927c700cd597fe175500589f8c1fd7a8cbb4b0e", "builtAt": "2026-11-21T02:04:57.089689+00:00", "fixes": ["hero-level-display", "hero-xp-display", "native-starting-levels", "room-xp-save"]}
+{"sourceCommit": "54c11861c13ccec0d8510bdac044bcce3090608a", "builtAt": "2026-11-28T13:58:53.370243+00:00", "stages": [1, 2, 3, 4, 5, 6], "features": ["native-stage-4-6-data", "campaign-and-iron", "stage-events-and-allies", "six-stage-save-support"]}
