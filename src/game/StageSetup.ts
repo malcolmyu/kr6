@@ -4,10 +4,10 @@ import type {GameMode} from './types'
 /** Initial state from level01.load and controller_tower_knights_tutorial.insert.
  * The first campaign's tutorial grants this tower without deducting starting gold.
  */
-export function applyStageSetup(session:GameSession,stage:number,mode:GameMode,firstCampaignComplete=false,stageComplete=false,restarted=false,onboarding:{stage1?:true;stage2?:true}={}) {
+export function applyStageSetup(session:GameSession,stage:number,mode:GameMode,firstCampaignComplete=false,stageComplete=false,restarted=false,onboarding:{stage1?:true;stage2?:true;stage5?:true}={}) {
   session.heroes.stage=stage;session.heroes.mode=mode==='campaign'?1:3
   session.configureStage(stage,!firstCampaignComplete&&!onboarding.stage1)
-  const initialize=()=>session.initializeEntities(stage,stage===1?firstCampaignComplete||!!onboarding.stage1:stageComplete,restarted,!!onboarding.stage2)
+  const initialize=()=>{session.initializeEntities(stage,stage===1?firstCampaignComplete||!!onboarding.stage1:stageComplete,restarted,!!onboarding.stage2);session.stageMechanics?.initialize(stageComplete||restarted||!!onboarding.stage5)}
   if(stage===2 && mode==='campaign' && !stageComplete && !onboarding.stage2 && !restarted) {
     const mage=session.towers.sites.find(s=>s.tower==='tower_wizard_lvl1_stage_02')
     if(!mage)throw new Error('Missing original stage-two academy mage')

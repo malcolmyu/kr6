@@ -11,7 +11,7 @@ const emit=defineEmits<{build:[kind:TowerKind];upgrade:[];sell:[];rally:[];cance
 const armed=ref(''),purchased=ref(''),purchaseAt=ref(-Infinity)
 watch(()=>props.site.id,()=>{armed.value='';purchased.value=''})
 watch(armed,value=>{props.site.powerPreview=value==='power:skill_b'?'skill_b':undefined})
-const labels:Record<TowerKind,string>={archers:'弓箭塔',knights:'兵营',wizard:'法师塔',catapult:'投石塔',culverine:'矮人炮塔'}
+const labels:Record<TowerKind,string>={archers:'弓箭塔',knights:'兵营',wizard:'法师塔',catapult:'投石塔',culverine:'矮人炮塔',ranger:'精灵游侠塔'}
 interface MenuEntry extends NativeItem {key:string;place:number;price?:number;label:string;disabled:boolean;rank?:number;max?:number}
 const items=computed<MenuEntry[]>(()=>{
   void props.gold;void props.time

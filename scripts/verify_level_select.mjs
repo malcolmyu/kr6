@@ -16,12 +16,12 @@ for(const row of oracle){
  if(mode==='iron'){
   const info=find(view,'group_mode_iron_info'),icons=[]
   walk(info,(node,visible)=>{if(visible&&node.id==='image_tower_icon_iron')icons.push(node.image_name)})
-  assert.deepEqual(icons,({1:['archers','catapult'],2:['knights','wizard'],3:['catapult','wizard']})[row.stage].map(kind=>'icon_room_tower_'+kind))
+  assert.deepEqual(icons,({1:['archers','catapult'],2:['knights','wizard'],3:['catapult','wizard'],4:['knights','culverine'],5:['wizard','ranger'],6:['knights','culverine']})[row.stage].map(kind=>'icon_room_tower_'+kind))
  }
  walk(view,(node,visible)=>{if(visible)for(const key of ['image_name','default_image_name','focus_image_name'])if(node[key])assert(existsSync(`public/assets/${node[key]}.png`),node[key])})
  comparisons++
 }
-for(let stage=1;stage<=3;stage++)for(let stars=0;stars<=3;stars++)for(const iron of [false,true]){
+for(let stage=1;stage<=6;stage++)for(let stars=0;stars<=3;stars++)for(const iron of [false,true]){
  const progress={levels:{[stage]:{...(stars?{campaign:stars}:{}),...(iron?{iron:true}:{})}}},view=levelSelectView(data,stage,'campaign',progress)
  for(let i=1;i<=3;i++)assert.equal(find(view,'image_badge_star_'+i).hidden,i>stars)
  assert.equal(find(view,'image_badge_iron').hidden,!iron)

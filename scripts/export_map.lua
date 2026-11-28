@@ -9,7 +9,7 @@ local function add(name)
  if not f then for _,frame in pairs(atlas)do for _,a in ipairs(frame.alias or {})do if a==name then f=frame end end end end
  assert(f,name);frames[name]=f;out.images[name]={x=f.size[1]/2,y=f.size[2]/2}
 end
-for _,n in ipairs(flags.children)do if tonumber(n.id:match('%d+'))<=3 then out.flags[#out.flags+1]={level=tonumber(n.id:match('%d+')),pos=n.pos}end end
+for _,n in ipairs(flags.children)do if tonumber(n.id:match('%d+'))<=6 then out.flags[#out.flags+1]={level=tonumber(n.id:match('%d+')),pos=n.pos}end end
 for i=1,221 do add(string.format('kr6_map_flags_animation_stage_flag_%04d',i))end
 for star=1,3 do for i=1,22 do add(string.format('kr6_map_flags_animation_stage_flag_star_%d_%04d',star,i))end end
 for _,name in ipairs({'kr6_map_flags_image_flag_highlight_0001','kr6_map_flags_image_flag_highlight_0003'})do add(name)end

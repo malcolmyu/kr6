@@ -1,19 +1,24 @@
 import * as THREE from 'three'
 import {nativeSpriteOrder} from './NativePainterOrder.ts'
-import {ExoSprite} from './ExoSprite'
-import type {ExoDefinition} from './ExoSprite'
+import {ExoSprite} from './ExoSprite.ts'
+import type {ExoDefinition} from './ExoSprite.ts'
 import type {Animation,SpriteAtlas,AtlasSprite} from './SpriteAtlas'
+import type {StageMechanics} from './StageMechanics'
+import {StageSceneRenderer} from './StageSceneRenderer.ts'
 import type {GameMode,LevelData,Point} from './types'
 import type {AmbientCreatures,AmbientCreature} from './AmbientCreatures'
 import {nativeSpritePhase} from './SpritePhase.ts'
 interface DecalSprite {draw_order?:number;sort_y?:number;sort_y_offset?:number;name:string;prefix?:string;exo?:boolean;animated?:boolean;offset:Point;anchor:Point;z:number;hidden?:boolean;flip_x?:boolean;scale?:Point;alpha?:number;ts?:number;random_ts?:number;time_offset?:number;loop?:boolean}
 interface DecalTemplate {render?:{sprites:DecalSprite[]};editor?:{game_mode?:number;alpha?:number;flip?:number}}
 export class EnvironmentRenderer {
-  private parts:{art:AtlasSprite|ExoSprite;config:DecalSprite;phase:number;model?:AmbientCreature}[]=[]
+  private parts:{art:AtlasSprite|ExoSprite;config:DecalSprite;template:string;phase:number;model?:AmbientCreature}[]=[]
   private creatures?:AmbientCreatures
+  private stage?:StageMechanics
+  private stageScene?:StageSceneRenderer
   private animations:Record<string,Animation>
-  constructor(scene:THREE.Scene,atlas:SpriteAtlas,animations:Record<string,Animation>,exos:Record<string,ExoDefinition>,templates:Record<string,DecalTemplate>,level:LevelData,mode:GameMode,random=Math.random,creatures?:AmbientCreatures) {
-    this.animations=animations;this.creatures=creatures
+  constructor(scene:THREE.Scene,atlas:SpriteAtlas,animations:Record<string,Animation>,exos:Record<string,ExoDefinition>,templates:Record<string,DecalTemplate>,level:LevelData,mode:GameMode,random=Math.random,creatures?:AmbientCreatures,stage?:StageMechanics) {
+    this.animations=animations;this.creatures=creatures;this.stage=stage
+    if(stage)this.stageScene=new StageSceneRenderer(scene,atlas,animations,exos,templates,stage)
     const modeId=mode==='campaign'?1:3
     for(const [sourceIndex,entity]of level.data.entities_list.entries()) {
       if(!entity.template.startsWith('decal_') || entity.template==='decal_background')continue
@@ -38,17 +43,24 @@ export class EnvironmentRenderer {
         else art.setFrame(config.name,config.anchor)
         if(!(art instanceof ExoSprite))art.setOpacity((config.alpha??255)/255)
         scene.add(art.root)
-        this.parts.push({art,config,phase:nativeSpritePhase(config,random),model:creatures?.models.find(m=>m.sourceIndex===sourceIndex)})
+        this.parts.push({art,config,template:entity.template,phase:nativeSpritePhase(config,random),model:creatures?.models.find(m=>m.sourceIndex===sourceIndex)})
       }
     }
   }
   advance(time:number) {
     for(let i=this.parts.length-1;i>=0;i--){const p=this.parts[i];if(p.model&&this.creatures&&!this.creatures.models.includes(p.model)){p.art.dispose();this.parts.splice(i,1)}}
-    for(const {art,config,phase,model} of this.parts) {
+    this.stageScene?.advance(time)
+    for(const {art,config,template,phase,model} of this.parts) {
+      const pose=this.stage?.poses.get(template)
+      art.root.visible=!pose?.hidden
+      if(pose?.hidden)continue
+      if(pose?.alpha!==undefined)art.setOpacity(pose.alpha/255)
+      if(pose?.z!==undefined)art.setOrder(pose.z)
+      if(pose?.name){if(art instanceof ExoSprite)art.animate(pose.name,time-pose.at,pose.loop??true);else if(config.prefix)art.animate(this.animations[`${config.prefix}_${pose.name}`],time-pose.at,30,config.anchor);continue}
       if(model&&this.creatures){art.root.visible=this.creatures.models.includes(model);if(!art.root.visible)continue;if(art instanceof ExoSprite)art.animate(model.animation,time-model.at,model.loop,this.creatures.fps(model));continue}
       if(art instanceof ExoSprite)art.animate(config.name,time+phase)
       else if(config.animated && config.prefix)art.animate(this.animations[`${config.prefix}_${config.name}`],time+phase,30,config.anchor)
     }
   }
-  dispose(){for(const part of this.parts)part.art.dispose();this.parts=[]}
+  dispose(){this.stageScene?.dispose();for(const part of this.parts)part.art.dispose();this.parts=[]}
 }

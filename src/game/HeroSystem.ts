@@ -194,6 +194,7 @@ export class HeroSystem {
   advanceGeraldGrowth(time:number){this.advanceGrowth(time,undefined,this.gerald)}
   private advanceGrowth(time:number,skip?:HeroUnit,only?:HeroUnit) {
     for(const hero of this.team) {
+      if(hero.name.startsWith('hero_stage_'))continue
       if(only&&hero!==only)continue
       if(hero.name==='hero_bolin'&&hero.template.unit?.is_stunned)continue
       if(hero===skip||hero===this.gerald&&this.nativeGeraldRally&&this.pendingGeraldRally)continue

@@ -2,14 +2,17 @@ import {soldierIsDead} from './SoldierHealth.ts'
 import data from '../../public/data/enemy-ranged-runtime.json' with {type:'json'}
 import {luaSort} from './LuaSort.ts'
 import {nativeLogicAnimationFrame} from './NativeAnimation.ts'
+import {HomingBoltMotion} from './HomingBoltMotion.ts'
+import frames from '../../public/data/enemy-melee-frames.json' with {type:'json'}
 import {EnemyArrowMotion} from './EnemyArrowMotion.ts'
 import {bulletDamageValue} from './BulletDamage.ts'
 import type {EnemyRangedCombat,EnemyRangedState,EnemyArrow,EnemyRangedAttack} from './EnemyRangedCombat'
 import type {EnemyInstance} from './GameSession'
 import type {SoldierInstance} from './BarracksCombat'
 import type {Point} from './types'
+type BoltConfig=ConstructorParameters<typeof HomingBoltMotion>[0]
 interface State extends EnemyRangedState {phase:'walk'|'range'|'attack'|'exit';lastAt:number;spriteAt:number}
-export interface NativeEnemyArrow extends EnemyArrow {from:Point;queuedAt:number;inserted:boolean;doneAt?:number;source:EnemyInstance;damageFactor:number}
+export interface NativeEnemyArrow extends EnemyArrow {from:Point;queuedAt:number;inserted:boolean;doneAt?:number;source:EnemyInstance;damageFactor:number;bolt?:HomingBoltMotion}
 export interface EnemyArrowEffect {kind:'fx'|'miss';name:string;pos:Point;at:number;rotation:number;alpha:number;queued?:boolean;bloodColor?:string}
 export class EnemyRangedRuntime {
  readonly states=new WeakMap<EnemyInstance,State>()
@@ -38,16 +41,16 @@ export class EnemyRangedRuntime {
  }
  private sprite(e:EnemyInstance,s:State,name:string,at:number,loop:boolean){s.spriteAt=at;s.animationAt=at;this.onSprite(e,{name,at,loop,facingLeft:s.facingLeft})}
  advanceEnemy(e:EnemyInstance,time:number):boolean{
-  if(e.name!=='enemy_shadow_archer')return false
+  if(e.name!=='enemy_shadow_archer'&&e.name!=='enemy_orc_shaman')return false
   const a=e.template.ranged!.attacks[0]
   let s=this.states.get(e);if(!s){s={phase:'walk',lastAt:0,spriteAt:e.visualOverride?.at??e.born,readyAt:0,facingLeft:e.visualOverride?.facingLeft??false,animationAt:e.born,holding:false};this.states.set(e,s);this.owner.states.set(e.id,s)}
   s.holding=false;e.rangedHolding=false
   const hold=()=>{s!.holding=true;e.rangedHolding=true;e.meleeHolding=false;return true}
   if(s.phase==='attack'){
    const c=s.cycle!,interrupted=e.hp<=0||e.template.unit.is_stunned
-   if(!c.fired&&time-c.startedAt<data.attack.shoot_time){if(interrupted){s.phase='walk';s.cycle=undefined;e.rangedAttackActive=false;return false}return hold()}
+   if(!c.fired&&time-c.startedAt<(e.name==='enemy_shadow_archer'?data.attack.shoot_time:a.shoot_time)){if(interrupted){s.phase='walk';s.cycle=undefined;e.rangedAttackActive=false;return false}return hold()}
    if(!c.fired){this.fire(e,s,time);c.fired=true}
-   if(nativeLogicAnimationFrame(24,time,c.startedAt,false,30).runs>0){s.phase='range';s.cycle=undefined;e.rangedAttackActive=false;this.sprite(e,s,'idle',c.startedAt,true);return hold()}
+   if(nativeLogicAnimationFrame((frames as Record<string,Record<string,number>>)[e.template.render.sprites[0].prefix]?.[a.animation]??24,time,c.startedAt,false,30).runs>0){s.phase='range';s.cycle=undefined;e.rangedAttackActive=false;this.sprite(e,s,'idle',c.startedAt,true);return hold()}
    if(interrupted){s.phase='walk';s.cycle=undefined;e.rangedAttackActive=false;return false}
    return hold()
   }
@@ -70,21 +73,23 @@ export class EnemyRangedRuntime {
  private fire(e:EnemyInstance,s:State,time:number){
   const c=s.cycle!,t=c.target,a=c.attack,vis=t.template.vis??{flags:1025,bans:0};if((t.visBans??vis.bans)&a.vis_flags||vis.flags&a.vis_bans)return
   const o=a.bullet_start_offset[0],from={x:e.path.position.x+o.x*(s.facingLeft?-1:1),y:e.path.position.y+o.y},hit=t.template.unit?.hit_offset??{x:0,y:0},to={x:t.pos.x+hit.x,y:t.pos.y+hit.y}
-  const p:NativeEnemyArrow={id:this.nextId--,name:a.bullet,source:e,queuedAt:time,born:time,from,pos:{...from},to,rotation:0,hidden:true,motion:new EnemyArrowMotion(from,to,data.bullet),target:t,inserted:false,damageFactor:data.bullet.damage_factor}
+  const b=e.name==='enemy_shadow_archer'?data.bullet:this.owner.bulletTemplate(a.bullet).bullet
+  const p:NativeEnemyArrow={id:this.nextId--,name:a.bullet,source:e,queuedAt:time,born:time,from,pos:{...from},to,rotation:0,hidden:true,motion:new EnemyArrowMotion(from,to,data.bullet),target:t,inserted:false,damageFactor:b.damage_factor,...(e.name==='enemy_orc_shaman'?{bolt:new HomingBoltMotion(b as unknown as BoltConfig)}:{})}
   this.onQueueArrow(p)
  }
- insertArrow(p:NativeEnemyArrow,time:number){if(!this.present(p.target))return false;p.born=time;p.motion=new EnemyArrowMotion(p.from,p.to,data.bullet);p.pos=p.motion.pos;p.inserted=true;this.owner.projectiles.push(p);this.owner.onSound('ArrowSound');return true}
+ insertArrow(p:NativeEnemyArrow,time:number){if(!this.present(p.target))return false;p.born=time;p.motion=new EnemyArrowMotion(p.from,p.to,data.bullet);p.pos=p.motion.pos;p.inserted=true;this.owner.projectiles.push(p);this.owner.onSound(p.bolt?'BoltSound':'ArrowSound');return true}
  advanceArrow(p:NativeEnemyArrow,time:number,dt:number){
   if(p.doneAt!==undefined)return
   const t=p.target,offset=t.template.unit?.hit_offset??{x:0,y:0},hit={x:t.pos.x+offset.x,y:t.pos.y+offset.y}
-  const done=p.motion.step(time-p.born,dt,hit);p.pos=p.motion.pos;p.rotation=p.motion.rotation;p.hidden=p.motion.hidden;if(!done)return
-  const b=data.bullet,valid=this.present(t)&&!soldierIsDead(t),close=valid&&Math.hypot(p.pos.x-hit.x,p.pos.y-hit.y)<b.hit_distance,dodged=close&&this.owner.dodges.check(t,time,true)
+  const done=p.bolt?p.bolt.step(p.pos,hit,dt):p.motion.step(time-p.born,dt,hit);if(p.bolt){p.rotation=p.bolt.rotation;p.hidden=false}else{p.pos=p.motion.pos;p.rotation=p.motion.rotation;p.hidden=p.motion.hidden}if(!done)return
+  const b=p.bolt?this.owner.bulletTemplate(p.name).bullet:data.bullet,valid=this.present(t)&&!soldierIsDead(t),close=valid&&(!!p.bolt||Math.hypot(p.pos.x-hit.x,p.pos.y-hit.y)<b.hit_distance),dodged=close&&this.owner.dodges.check(t,time,true)
   if(close&&!dodged){
    const order=this.onCreateDamage();this.onDamage(p,bulletDamageValue(b.damage_min,b.damage_max,p.damageFactor,this.random),typeof order==='number'?order:undefined)
+   if(p.bolt){const fx=(b as typeof b&{hit_fx?:string}).hit_fx;if(fx)this.effect('fx',fx,hit,time,0)}
    if(b.hit_blood_fx&&t.template.unit?.blood_color!=='none')this.effect('fx',b.hit_blood_fx,hit,time,p.rotation,t.template.unit?.blood_color)
   }
   if(valid&&t.dodge?.active&&t.dodge.show_pop)this.owner.dodges.show(t,time)
-  if(!close||dodged){if(this.cellAt(p.pos)&2)this.effect('fx',b.miss_fx_water,p.to,time,0);else if(this.cellAt(p.to)&2049)this.effect('miss','decal_tween',p.to,time,p.rotation)}
+  if(!p.bolt&&(!close||dodged)){if(this.cellAt(p.pos)&2)this.effect('fx',data.bullet.miss_fx_water,p.to,time,0);else if(this.cellAt(p.to)&2049)this.effect('miss','decal_tween',p.to,time,p.rotation)}
   p.doneAt=time;this.onRemoveArrow(p)
  }
  private effect(kind:EnemyArrowEffect['kind'],name:string,pos:Point,at:number,rotation:number,bloodColor?:string){const m:EnemyArrowEffect={kind,name,pos:{...pos},at,rotation,alpha:255,bloodColor};this.onQueueEffect(m);if(kind==='miss')this.misses.push(m);this.onEffect(m)}

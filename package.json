@@ -163,7 +163,9 @@
     "test:progression-room": "node scripts/verify_progression_room_binding.mjs",
     "test:enemy-book": "node scripts/verify_enemy_book.mjs",
     "test:map-resources": "node scripts/verify_map_resources.mjs",
-    "build:pages": "vue-tsc --noEmit && vite build --base=/kr6/"
+    "build:pages": "vue-tsc --noEmit && vite build --base=/kr6/",
+    "test:next-stages": "node scripts/verify_next_stages.mjs && node scripts/verify_next_stage_mechanics.mjs",
+    "data:next-stages": "reference/luajit-beta3/src/luajit scripts/export_next_stages.lua"
   },
   "dependencies": {
     "three": "^0.181.0",

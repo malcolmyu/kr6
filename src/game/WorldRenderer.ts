@@ -133,6 +133,7 @@ export class WorldRenderer {
       const hero=this.session?.heroes.team.find(h=>h.hp>0&&Math.hypot(h.pos.x-x,h.pos.y-y)<25)
       if(hero){this.selectHero(hero.id);return}
       if(this.session?.powers.selected){if(!this.session.paused&&!this.session.outcome&&this.session.powers.cast({x,y},this.session.time)){this.session.tutorial?.closeMenu();this.onSiteSelect(undefined)}return}
+      if(this.session?.stageMechanics?.click({x,y})){this.onChange();return}
       if(this.session?.fishing.click({x,y}))return
       if(this.session?.creatures.click({x,y}))return
       const site=this.session?.towers.sites.find(s=>Math.hypot(s.pos.x-x,s.pos.y-y)<35)
@@ -166,7 +167,7 @@ export class WorldRenderer {
     session.powers.selected=undefined;session.tutorial?.closeMenu();this.onSiteSelect(undefined)
   }
   onLoadProgress:(value:number)=>void=()=>{}
-  async load(level: number, mode: GameMode = 'campaign',firstCampaignComplete=false,stageComplete=false,restarted=false,heroXp:Record<string,number>={},playerLevel=0,selectedPowers:PowerKind[]=['reinforcements','rain_of_fire'],heroUpgrades:Record<string,string[]>={},selectedTowers:import('./TowerSystem').TowerKind[]=['archers','knights','catapult'],onboarding:{stage1?:true;stage2?:true}={},powerXp:Partial<Record<PowerKind,number>>={},powerUpgrades:PowerUpgradeSelection={},globalUpgrades:GlobalUpgradeSelection={},selectedHeroes?:string[]): Promise<LevelData> {
+  async load(level: number, mode: GameMode = 'campaign',firstCampaignComplete=false,stageComplete=false,restarted=false,heroXp:Record<string,number>={},playerLevel=0,selectedPowers:PowerKind[]=['reinforcements','rain_of_fire'],heroUpgrades:Record<string,string[]>={},selectedTowers:import('./TowerSystem').TowerKind[]=['archers','knights','catapult'],onboarding:{stage1?:true;stage2?:true;stage5?:true}={},powerXp:Partial<Record<PowerKind,number>>={},powerUpgrades:PowerUpgradeSelection={},globalUpgrades:GlobalUpgradeSelection={},selectedHeroes?:string[]): Promise<LevelData> {
     const generation = ++this.generation
     const prefix = `level${String(level).padStart(2, '0')}`
     const response = await fetch(`data/${prefix}.json`)
@@ -193,8 +194,8 @@ export class WorldRenderer {
     mesh.position.set(background?.pos?.x ?? 512, background?.pos?.y ?? 384, 0)
     this.resources.push(texture, material, geometry)
     this.scene.add(mesh)
-    this.atlas = new SpriteAtlas(frames, {'go_enemies_T1-1.png':enemyTexture})
-    this.animations = animations
+    this.atlas = new SpriteAtlas({...frames,...stageArt.atlas}, {...towerTextures,'go_enemies_T1-1.png':enemyTexture})
+    this.animations = {...animations,...stageArt.animations}
     this.resources.push(this.atlas,enemyTexture)
     this.towerAtlas=new SpriteAtlas(towerArt.atlas,towerTextures)
     this.towerArt=towerArt;this.templates=templates
@@ -231,7 +232,7 @@ export class WorldRenderer {
     this.session.heroes.savedUpgrades=structuredClone(heroUpgrades);this.session.heroes.savedXp={...heroXp};this.session.heroes.playerLevel=playerLevel
     this.session.powers.progression.configure(powerXp,playerLevel,mode==='campaign'?1:3)
     applyStageSetup(this.session,level,mode,firstCampaignComplete,stageComplete,restarted,onboarding)
-    this.environment=new EnvironmentRenderer(this.scene,this.towerAtlas,towerArt.animations,towerArt.exos,templates,data,mode,Math.random,this.session.creatures)
+    this.environment=new EnvironmentRenderer(this.scene,this.towerAtlas,towerArt.animations,towerArt.exos,templates,data,mode,Math.random,this.session.creatures,this.session.stageMechanics)
     this.fishingRenderer=new FishingRenderer(this.scene,this.towerAtlas,towerArt.exos)
     this.session.onSound=(name,options)=>this.onSound(name,options)
     this.session.onStopSound=name=>this.onStopSound(name)
@@ -450,7 +451,10 @@ export class WorldRenderer {
         if(retiring&&rendered.update){rendered.update(this.session.time);continue}
         const elapsed=site.building?Math.max(0,this.session.time-site.buildStartsAt!):this.session.time
         if(site.building&&key===site.building&&this.templates[key].render.sprites.indexOf(config)===3){const duration=this.templates[key].build_duration??1;art.root.scale.x=Math.max(0,Math.min(1,elapsed/duration))}
+        if(site.tower?.startsWith('tower_ranger_')&&config.prefix){const pose=this.session.stageMechanics?.rangerPoses.get(site.id),name=pose&&this.session.time<pose.idleAt?pose.name:'idle_1';const a=this.towerArt.animations[`${config.prefix}_${name}`];if(a&&!(art instanceof ExoSprite)){art.animate(a,Math.max(0,this.session.time-(pose?.at??0)),30,config.anchor,pose?.flip??false);continue}}
         if(art instanceof ExoSprite) {
+          const stagePose=this.session.stageMechanics?.poses.get(key)
+          if(stagePose?.name){art.animate(stagePose.name,this.session.time-stagePose.at,stagePose.loop??true);continue}
           if(site.tower?.startsWith('tower_catapult_')){
             const sid=this.templates[key].render.sprites.indexOf(config),part=this.session.combat.catapultTowers.states.get(site.id)?.parts[sid]
             if(part){const pose={...part};rendered.update=time=>{art.root.scale.x=pose.flip?-1:1;art.animate(pose.name,time-pose.ts,pose.loop,pose.fps??30)};rendered.update(this.session.time)}else art.animate(config.name,elapsed,true,config.fps??30)
@@ -513,7 +517,7 @@ export class WorldRenderer {
         const animation=this.towerArt.animations[`${soldier.prefix??config.prefix}_${name}`]
         if(!animation)continue
         if(soldier.diedAt!==undefined || soldier.attack || soldier.meleeVisual)elapsed=Math.min(elapsed,(animation.to-animation.from+.99)/30)
-        if((soldier.nativeReinforcement||soldier.name==='soldier_reinforcement_special'||soldier.name.startsWith('soldier_knights_lvl'))&&soldier.visualOverride){const frame=nativeAnimationFrame(animation.to-animation.from+1,elapsed,soldier.visualOverride.loop??false,30).frame;art.setFrame(`${animation.prefix}_${String(animation.from+frame).padStart(4,'0')}`,config.anchor,soldier.facingLeft)}
+        if((soldier.nativeHeroLife||soldier.nativeReinforcement||soldier.name==='soldier_reinforcement_special'||soldier.name.startsWith('soldier_knights_lvl'))&&soldier.visualOverride){const frame=nativeAnimationFrame(animation.to-animation.from+1,elapsed,soldier.visualOverride.loop??false,30).frame;art.setFrame(`${animation.prefix}_${String(animation.from+frame).padStart(4,'0')}`,config.anchor,soldier.facingLeft)}
         else art.animate(animation,elapsed,30,config.anchor,soldier.facingLeft)
         art.root.scale.set(config.scale?.x??1,config.scale?.y??1,1)
         art.setOpacity(soldier.corpseAlpha!==undefined?soldier.corpseAlpha/255:soldier.fadeOutAt!==undefined?Math.max(0,1-(this.session.time-soldier.fadeOutAt)/(10/30)):soldier.expiresAt!==undefined&&soldier.name!=='soldier_reinforcement_special'?Math.min(1,(this.session.time-soldier.born)/(10/30)):1)
@@ -598,7 +602,7 @@ export class WorldRenderer {
       if(!art) {art=config.exo?new ExoSprite(this.towerAtlas,this.towerArt.exos[config.prefix!]):this.towerAtlas.create();this.projectileSprites.set(projectile.id,art);this.scene.add(art.root)}
       const elapsed=projectile.name.startsWith('bullet_culverine_skill_a_')?this.session.time:this.session.time-projectile.born
       if(art instanceof ExoSprite)art.animate(config.name,elapsed)
-      else if(config.prefix){const a=this.towerArt.animations[`${config.prefix}_${config.name}`];if(projectile.name.startsWith('bullet_culverine_')){const frame=nativeAnimationFrame(a.to-a.from+1,elapsed,config.loop??true,config.fps??30).frame;art.setFrame(`${a.prefix}_${String(a.from+frame).padStart(4,'0')}`,config.anchor)}else if(projectile.name.startsWith('bullet_skill_c_wizard_')){const frame=nativeAnimationFrame(a.to-a.from+1,this.session.time-(config.ts??0),config.loop??true,config.fps??30).frame;art.setFrame(`${a.prefix}_${String(a.from+frame).padStart(4,'0')}`,config.anchor)}else art.animate(a,elapsed,30,config.anchor)}
+      else if(config.prefix&&this.towerArt.animations[`${config.prefix}_${config.name}`]){const a=this.towerArt.animations[`${config.prefix}_${config.name}`];if(projectile.name.startsWith('bullet_culverine_')){const frame=nativeAnimationFrame(a.to-a.from+1,elapsed,config.loop??true,config.fps??30).frame;art.setFrame(`${a.prefix}_${String(a.from+frame).padStart(4,'0')}`,config.anchor)}else if(projectile.name.startsWith('bullet_skill_c_wizard_')){const frame=nativeAnimationFrame(a.to-a.from+1,this.session.time-(config.ts??0),config.loop??true,config.fps??30).frame;art.setFrame(`${a.prefix}_${String(a.from+frame).padStart(4,'0')}`,config.anchor)}else art.animate(a,elapsed,30,config.anchor)}
       else if(config.animated&&this.towerArt.animations[config.name]){const a=this.towerArt.animations[config.name],frame=nativeAnimationFrame(a.to-a.from+1,elapsed,config.loop??true,config.fps??30).frame;art.setFrame(`${a.prefix}_${String(a.from+frame).padStart(4,'0')}`,config.anchor)}
       else art.setFrame(config.name,config.anchor)
       art.root.visible=!('hidden'in projectile&&projectile.hidden)&&!('bombMotion'in projectile&&projectile.bombMotion?.hidden)&&!('arrowMotion'in projectile&&projectile.arrowMotion?.hidden)

@@ -4,7 +4,7 @@ import Opening from './Opening.vue'
 import EnemyBook from './EnemyBook.vue'
 import {recordDiscoveredEnemies} from './game/EnemyBook'
 import heroTeamData from '../public/data/hero-team.json' with {type:'json'}
-const heroDisplay:Record<string,{name:string;portrait:number}>=heroTeamData.heroes
+const heroDisplay:Record<string,{name:string;portrait:number}>={...heroTeamData.heroes,hero_stage_05_alleria:{name:'艾莉瑞亚',portrait:2}}
 import PauseOptions from './PauseOptions.vue'
 import type {PauseArt} from './game/PauseOptions'
 import {AudioSettings} from './game/AudioSettings'
@@ -145,7 +145,7 @@ const mode = ref<GameMode>('campaign')
 const loading = ref(true)
 const error = ref('')
 const status = ref<{gold:number;lives:number;wave:number;paused:boolean;cinematic?:boolean;guiHidden?:boolean;curtains?:boolean;outcome?:Outcome}>({gold:0,lives:20,wave:0,paused:false})
-const names = ['利尼维亚城堡', '奥术魔法学院', '遭受入侵的农田']
+const names = ['利尼维亚城堡', '奥术魔法学院', '遭受入侵的农田','西部防壁','银橡村','洛扎贡之塔']
 let world: WorldRenderer | undefined
 async function load(restarted=false){return changeScene(report=>loadScene(restarted,report))}
 async function loadScene(restarted=false,report:(images:number,audio?:number)=>void=()=>{}) {
@@ -164,7 +164,7 @@ async function loadScene(restarted=false,report:(images:number,audio?:number)=>v
   if(world)world.onLoadProgress=value=>report(value,1)
   try {const data=await world?.load(level.value,mode.value,!!progress.levels[1]?.campaign,!!progress.levels[level.value]?.campaign,restarted,progress.heroes,playerLevel(progress),equippedPowers(progress),progress.heroUpgrades,equippedTowers(progress),progress.onboarding,progress.powerXp,progress.powerUpgrades,progress.globalUpgrades);waveEntrances.value=data?.data.entities_list.filter(e=>e.template==='editor_wave_flag'&&e.pos).map(e=>({path:Number(e['editor.path_id']),pos:e.pos!,r:Number(e['editor.r']??0)}))??[]}
   catch (e) { error.value = e instanceof Error ? e.message : String(e) }
-  finally {if(!error.value&&world?.session){if(mode.value==='campaign'&&(level.value===1||level.value===2))progress=recordIntroduction(progress,level.value===1?'stage1':'stage2');progress={...progress,lastPlayed:{stage:level.value,mode:mode.value}};persistProgress();lastXpSaveAt=0;comicVisible.value=showOpeningComic;world.session.paused=comicVisible.value;world.onChange();music()}loading.value = false }
+  finally {if(!error.value&&world?.session){if(mode.value==='campaign'&&(level.value===1||level.value===2||level.value===5))progress=recordIntroduction(progress,level.value===1?'stage1':level.value===2?'stage2':'stage5');progress={...progress,lastPlayed:{stage:level.value,mode:mode.value}};persistProgress();lastXpSaveAt=0;comicVisible.value=showOpeningComic;world.session.paused=comicVisible.value;world.onChange();music()}loading.value = false }
 }
 onMounted(() => {
   window.addEventListener('pagehide',saveSessionProgress);document.addEventListener('visibilitychange',saveWhenHidden)
@@ -185,7 +185,7 @@ function createWorld(){
 async function selectSlot(index:number){
  if(transitionBusy.value)return
  const slot=saveSlots.select(index);progress=slot.progress;heroRoomProgress.value=progress;slotEntries.value=saveSlots.list();level.value=1;mode.value='campaign'
- return changeScene(async report=>{screen.value='game';await nextTick();createWorld();if(slot.next==='game')await loadScene(false,report);else{loading.value=false;await prepareMap(report,progress.lastPlayed?.stage??Math.min(3,playerLevel(progress)))}})
+ return changeScene(async report=>{screen.value='game';await nextTick();createWorld();if(slot.next==='game')await loadScene(false,report);else{loading.value=false;await prepareMap(report,progress.lastPlayed?.stage??Math.min(6,playerLevel(progress)))}})
 }
 function deleteSlot(index:number){saveSlots.delete(index);slotEntries.value=saveSlots.list();if(index===saveSlots.active){progress={levels:{}};heroRoomProgress.value=progress}}
 function nextWave(){

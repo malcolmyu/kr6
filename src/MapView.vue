@@ -14,7 +14,7 @@ import {preloadNativeImages} from './game/NativeImageCache'
 interface MapData {width:number;height:number;flags:{level:number;pos:Point}[];images:Record<string,Point>}
 const props=defineProps<{progress:Progress;focus:number}>(),emit=defineEmits<{enter:[level:number,mode:GameMode];sound:[name:string];heroes:[];powers:[];upgrades:[];encyclopedia:[];ready:[error?:string];loading:[progress:number]}>()
 const root=ref<HTMLElement>(),data=ref<MapData>(),selected=ref<number>(),hover=ref<number>(),time=ref(0),size=ref({w:1365.333,h:768}),error=ref('')
-const names=['利尼维亚城堡','奥术魔法学院','遭受入侵的农田']
+const names=['利尼维亚城堡','奥术魔法学院','遭受入侵的农田','西部防壁','银橡村','洛扎贡之塔']
 const heroArt=ref<HeroRoomArt>(),powerArt=ref<HeroRoomArt>(),globalArt=ref<HeroRoomArt>(),levelArt=ref<LevelSelectArt>()
 function entry(data:HeroRoomArt|undefined,action:string,label:string){if(!data)return;let node:RoomNode={...data.mapButton,action,label};for(const [index,parent]of data.mapButtonPath.slice(0,-1).reverse().entries())node={class:'KView',...parent,...(index===1?{scale:{x:data.scale,y:data.scale}}:{}),children:[node]};return node}
 const heroEntry=computed(()=>entry(heroArt.value,'heroes','英雄')),powerEntry=computed(()=>entry(powerArt.value,'powers','法术')),globalEntry=computed(()=>entry(globalArt.value,'upgrades','升级'))

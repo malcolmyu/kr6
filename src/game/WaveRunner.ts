@@ -1,6 +1,8 @@
 export interface SpawnCommand { enemy: string; pi: number; spi: number | '*' }
 export interface WaveCommand {
   name: string
+  event_name?:string
+  event_params?:string[]
   wait_time?: number
   value?: unknown
   wave_name?: string

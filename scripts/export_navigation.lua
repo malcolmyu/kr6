@@ -5,9 +5,10 @@ love.filesystem.load=loadfile
 local G=require('grid_db');local P=require('path_db');local U=require('utils');local E=require('entity_db');local J=require('dkjson')
 local bounds={left=-512/3,right=1024+512/3,bottom=0,top=768}
 local metadata,traces,placements={},{},{}
-for stage=1,3 do
+for stage=1,6 do
   local prefix=string.format('level%02d',stage)
   G:load(prefix);P:load(prefix,bounds)
+  if stage==6 then P:add_invalid_range(2,90,110);for i=1,3 do P:add_invalid_range(i,P:get_end_node(i)-4,P:get_end_node(i))end end
   local data=dofile(KR_PATH_GAME..'/data/levels/'..prefix..'_data.lua')
   for _,entity in ipairs(data.entities_list) do
     if entity.template=='decal_defend_point5' then
@@ -27,7 +28,7 @@ for stage=1,3 do
     placements[#placements+1]={stage=stage,pos={x=x,y=y},nearby=P:valid_node_nearby(x,y,nil,NF_RALLY) or false,terrain=G:cell_is_only(x,y,2049)}
   end end
   local cases=stage==1 and {{1,2}} or stage==2 and {{3,1}} or {{1,2},{5,3}}
-  for _,case in ipairs(cases) do
+  for _,case in ipairs(stage<=3 and cases or {}) do
     local e=E:create_entity('enemy_bandit')
     e.nav_path.pi=case[1];e.nav_path.spi=case[2];e.nav_path.ni=P:get_start_node(case[1]);e.pos=P:node_pos(case[1],case[2],e.nav_path.ni)
     local trace={stage=stage,pi=case[1],spi=case[2],speed=e.motion.max_speed,frames={}}
@@ -43,7 +44,7 @@ for stage=1,3 do
   end
 end
 local f=assert(io.open('public/data/navigation.json','w'));f:write(assert(J.encode(metadata)));f:close()
-for stage=1,3 do
+for stage=1,6 do
   local path=string.format('public/data/level%02d.json',stage)
   local input=assert(io.open(path));local data=assert(J.decode(input:read('*a')));input:close()
   data.navigation=metadata[stage]

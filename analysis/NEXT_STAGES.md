@@ -1,0 +1,11 @@
+# Stages 4–6 playable expansion — 2026-11-28
+
+New maps: 西部防壁 (4), 银橡村 (5), 洛扎贡之塔 (6). Exported from the supplied APK: geometry, navigation/placement flags, original art/EXO/animations, Chinese map descriptions, selection previews, campaign and iron TSV commands, wave gem metadata, and controller configuration. No victory flags or stars are granted to existing users; winning stage 3 exposes stage 4 normally. The existing v1 slots/backups retain stages 1–6, experience and the stage-five introduction marker.
+
+Implemented stage-four explosion gate and road opening, crane paid activation/projectile and rubble clearing; stage-five Alleria arrival/dialogue, basic/multishot arrows, cat, tree blessing/stun/cooldown and forest-opening event; stage-six Nivus click-spell rotation with books, disintegration, broom transformation and periodic missiles. Added crowcaller summons, shaman healing/bolts, further T1 melee/death animation metadata, and the ranger basic tower/build/upgrades required by stage-five iron. Existing hero keys Q/W remain; stage ally uses E, powers 1/2/3.
+
+Validation: `npm run test:next-stages` checks six native scenes, all campaign/iron wave programs through victory using controlled lethal damage, dynamic scene assets, pause/event gates, crane damage, tree stun release, Alleria arrows, ranger upgrades/damage, Nivus rotation, enemy abilities and save/reload. Controlled wave draining verifies completion, not natural-play balance or video equivalence. Also ran native selection UI snapshots, original navigation, shadow-archer regression, existing session/save/onboarding checks, and TypeScript/Vite builds. Browser checks use an independent localhost origin; user saves are not edited.
+
+Fidelity still pending: full natural-play/video acceptance, ranger level-four skills/loadout room, exact native Nivus chain/projectile/particle and summon-controller behavior, exact Alleria/cat coroutine and arrow/particle timing, stage-four ending comic, and optional stage easter eggs/ambient interactions. New support controllers use original data with simplified scheduling in these areas; this is not a claim of frame-for-frame parity. Previously unfinished Bolin ultimate work remains local and is excluded from the published snapshot.
+
+No screenshots or large runtime traces are retained for this expansion.

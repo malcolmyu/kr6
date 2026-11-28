@@ -15,7 +15,7 @@ local function expand(node)
 end
 local template=expand(dofile(root..'window_level_select.lua'))
 local function write(path,value)local f=assert(io.open(path,'w'));f:write(J.encode(value));f:close()end
-local titles={};for level=1,3 do titles[level]=_G._('LEVEL_'..level..'_TITLE')end
+local titles={};for level=1,6 do titles[level]=_G._('LEVEL_'..level..'_TITLE')end
 write('analysis/level-select-font-input.json',titles)
 assert(os.execute('python3 scripts/measure_level_select_fonts.py')==0)
 local f=assert(io.open('analysis/level-select-font-widths.json'));local widths=assert(J.decode(f:read('*a')));f:close()
@@ -64,9 +64,9 @@ local function patches(source,node,path,result)
  if next(patch)then result[path]=patch end
  for index,child in ipairs(source.children or{})do patches(child,node.children[index],path..'.'..index,result)end
 end
-for level=1,3 do states[level]={}
+for level=1,6 do states[level]={}
  for _,won in ipairs({false,true})do
-  user={levels={}};for index=1,3 do user.levels[index]={stars=index==level and won and 3 or 0};if index==level and won then user.levels[index][1]=2 end end
+  user={levels={}};for index=1,6 do user.levels[index]={stars=index==level and won and 3 or 0};if index==level and won then user.levels[index][1]=2 end end
   screen_map={progression_rewards=mapData.progression_rewards_premium,total_stars=won and 3 or 0,tower_order=mapData.tower_order_free,is_seen=function()return true end}
   for _,gameMode in ipairs({1,3})do
    local n=native(template);n.level_idx=level;n.get_window=function()return{ci=function()return{disable=function()end,clear_touches=function()end}end}end
@@ -85,12 +85,12 @@ local function visit(node)
  for _,key in ipairs({'image_name','default_image_name','focus_image_name','true_image_name','false_image_name','disabled_image_name'})do add(node[key])end
  for _,child in ipairs(node.children or{})do visit(child)end
 end
-visit(template);for level=1,3 do add(string.format('level_select_stage_preview%04d',level))end
-for _,name in ipairs({'archers','knights','catapult','wizard'})do add('icon_room_tower_'..name)end
+visit(template);for level=1,6 do add(string.format('level_select_stage_preview%04d',level))end
+for _,name in ipairs({'archers','knights','catapult','wizard','culverine','ranger'})do add('icon_room_tower_'..name)end
 for i=1,4 do add(string.format('level_select_difficulty_icons_%04d',i))end
 f=assert(io.open('public/data/options.json'));local options=assert(J.decode(f:read('*a')));f:close()
 write('public/data/level-select.json',{template=template,states=states,images=images,scale=require('screen_utils').get_default_base_scale(ctx.sw,ctx.sh),popupFrames=options.popupFrames})
 write('analysis/level-select-oracle.json',oracle);write('analysis/power-icons.json',frames);assert(os.execute('python3 scripts/export_gui_icons.py')==0)
 IS_MOBILE,IS_DESKTOP,KR_TARGET,ctx,_G._,GG5PopUpLevelSelect,screen_map=old.mobile,old.desktop,old.target,old.ctx,old.translate,old.popup,old.map;dofile('reference/apk/assets/gc64/all/constants.lua')
 assert(os.execute('cp reference/apk/assets/kr6-phone/fonts/NotoSansCJKsc-Regular.otf public/fonts/')==0)
-print('12 native level-select campaign/iron states and original popup art exported; font measurement isolated with supplied font')
+print('24 native level-select campaign/iron states and original popup art exported; font measurement isolated with supplied font')

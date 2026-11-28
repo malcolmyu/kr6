@@ -23,7 +23,7 @@ local function read_exo(name)
   end
   return result
 end
-for stage=1,3 do
+for stage=1,6 do
   local group=string.format('go_stage%02d',stage)
   local atlas=dofile('runtime/desktop_assets/kr6-phone/images/ipadhd/'..group..'.lua')
   local exos,animations,textures={},{},{}

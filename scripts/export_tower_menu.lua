@@ -11,8 +11,8 @@ local function clean(v)
   local o={};for k,x in pairs(v)do o[k]=clean(x)end;return o
 end
 local out={positions=positions,menus={holder={}},sizes={},powerPositions=require('data.game_gui_data').tower_menu_power_places}
-for _,item in ipairs(menus.holder[1])do if table.contains({'archers','knights','wizard','catapult','culverine'},item.type)then out.menus.holder[#out.menus.holder+1]=clean(item)end end
-for _,kind in ipairs({'archers','knights','wizard','catapult','culverine'})do out.menus[kind]=clean(menus[kind])end
+for _,item in ipairs(menus.holder[1])do if table.contains({'archers','knights','wizard','catapult','culverine','ranger'},item.type)then out.menus.holder[#out.menus.holder+1]=clean(item)end end
+for _,kind in ipairs({'archers','knights','wizard','catapult','culverine','ranger'})do out.menus[kind]=clean(menus[kind])end
 local frames={}
 local function add(name)
   if not name then return end

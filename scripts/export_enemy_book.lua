@@ -22,11 +22,11 @@ local mapHud=expand(dofile(root..'group_map_hud_desktop.lua'))
 local function find(n,path)path=path or{};path[#path+1]={id=n.id,pos=n.pos,scale=n.scale,anchor=n.anchor};if n.id and n.id:find('encyclopedia')then return n,path end;for _,c in ipairs(n.children or{})do local a,b=find(c,table.deepclone(path));if a then return a,b end end end
 local mapButton,mapButtonPath=find(mapHud);if mapButton then visit(mapButton)end
 local stagePrograms={}
-for stage=1,3 do stagePrograms[stage]='';for _,mode in ipairs({'campaign','iron'})do local f=assert(io.open(string.format('public/data/level%02d-%s.json',stage,mode)));stagePrograms[stage]=stagePrograms[stage]..f:read('*a');f:close()end end
+for stage=1,6 do stagePrograms[stage]='';for _,mode in ipairs({'campaign','iron'})do local f=assert(io.open(string.format('public/data/level%02d-%s.json',stage,mode)));stagePrograms[stage]=stagePrograms[stage]..f:read('*a');f:close()end end
 local rows={}
 for i,row in ipairs(gs.encyclopedia_enemies)do
  local e=E:create_entity(row.name);local notification=gui.notifications[row.name]or{};local number=e.info.enc_icon or tonumber((notification.image or''):match('(%d+)$'));local key=e.info.i18n_key or row.name:upper();local a=e.melee and e.melee.attacks[1]or{};local ok,info=pcall(e.info.fn,e);if not ok then info={}end
- local firstStage;for stage=1,3 do if stagePrograms[stage]:find('"'..row.name..'"',1,true)then firstStage=stage;break end end
+ local firstStage;for stage=1,6 do if stagePrograms[stage]:find('"'..row.name..'"',1,true)then firstStage=stage;break end end
  rows[#rows+1]={firstStage=firstStage,id=row.name,name=strings[key..'_NAME']or row.name,description=strings[key..'_DESCRIPTION']or'',special=strings[key..'_SPECIAL']or'',alwaysShown=row.always_shown or false,portrait=number and add(string.format('encyclopedia_creeps_%04d',number)),thumb=number and add(string.format('encyclopedia_enemies_thumb_%04d',number)),health=e.health.hp_max,armor=e.health.armor,magicArmor=e.health.magic_armor,speed=e.motion and e.motion.max_speed or 0,lives=e.enemy.lives_cost,damageMin=info.damage_min or a.damage_min or 0,damageMax=info.damage_max or a.damage_max or 0,flying=bit.band(e.vis.flags,F_FLYING)~=0}
 end
 local output={scale=.48,template=template,enemies=rows,images=images,mapButton=mapButton,mapButtonPath=mapButtonPath}

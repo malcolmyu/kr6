@@ -227,7 +227,7 @@ export class RangedCombat {
     const pickCulverine=(site:TowerSite,ranged=true)=>{const selected=this.catapultTargets(site,enemies,1/30,undefined,ranged?undefined:0)[0];return selected?{enemy:selected.enemy,point:selected.predicted.pos}:undefined}
     this.culverineTowers.advance(time,sites,pickCulverine,[])
     const advanceSource=(site:TowerSite)=>{
-      if(!site.tower || site.attackDisabled)return
+      if(!site.tower || site.attackDisabled||site.tower.startsWith('tower_ranger_'))return
       if(site.tower.startsWith('tower_culverine_')){this.culverineTowers.advance(time,sites,pickCulverine,[site]);return}
       if(site.tower.startsWith('tower_catapult_')){
         this.catapultTowers.advance(time,sites,(site,seconds,direction)=>{

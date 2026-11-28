@@ -8,7 +8,7 @@ require('klua.table')
 require('klua.dump')
 local db = require('wave_db')
 local json = require('dkjson')
-for level=1,3 do
+for level=1,6 do
   for _,mode in ipairs({'campaign','iron'}) do
     local prefix=string.format('level%02d',level)
     local text=love.filesystem.read(root..'kr6/data/waves/'..prefix..'_waves_'..mode..'.tsv')

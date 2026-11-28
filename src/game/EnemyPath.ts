@@ -9,7 +9,7 @@ export class EnemyPath implements EnemyRoute {
   pi:number
   ni:number
   prevPis:number[]=[]
-  private spi:number
+  readonly spi:number
   private paths:Point[][][]
   private navigation:Navigation
   private lastStep=0

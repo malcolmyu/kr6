@@ -1,5 +1,5 @@
 import type { LevelData, GameMode, Point } from './types'
-export type TowerKind = 'archers' | 'wizard' | 'knights' | 'catapult' | 'culverine'
+export type TowerKind = 'archers' | 'wizard' | 'knights' | 'catapult' | 'culverine' | 'ranger'
 export interface TowerPower {level:number;max_level:number;price:number[];price_base?:number;price_inc?:number}
 export const implementedTowerPowers:Record<string,string[]>={archers:['skill_a','skill_b','skill_c'],wizard:['skill_a','skill_b','skill_c'],catapult:['skill_a','skill_b','skill_c'],knights:['skill_a','skill_b','skill_c'],culverine:['skill_a','skill_b','skill_c']}
 export interface TowerTemplate {
@@ -87,7 +87,7 @@ export class TowerSystem {
   }
   build(id:string,kind:TowerKind,gold:number,time:number):number {
     const site=this.sites.find(s=>s.id===id)
-    if(!site || site.tower || site.building)throw new Error('此位置无法建造')
+    if(!site || site.tower || site.building || site.holder.startsWith('tower_holder_blocked'))throw new Error('此位置无法建造')
     const build=`tower_build_${kind}`
     if(!this.available.includes(build))throw new Error('此挑战无法建造该塔')
     const price=this.price(kind)

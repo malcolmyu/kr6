@@ -12,6 +12,7 @@ export class RoadPlacement {
  nearby(pos:Point):boolean {
   const nav=this.level.navigation
   for(const [pi,lanes] of this.level.paths.paths.entries()){
+   if(this.level.paths.active[pi]===false)continue
    let distance=Infinity,index=-1
    for(const [ni,p] of lanes[0].entries()){const d=(p.x-pos.x)**2+(p.y-pos.y)**2;if(d<distance){distance=d;index=ni}}
    if(distance<(nav?.widths?.[pi]??42)**2 && nav?.rallyNodes?.[pi]?.[index])return true

@@ -55,6 +55,7 @@ import type {BarrackTemplate,SoldierTemplate,MeleeAttack,MeleeCycle} from './Bar
 import {evaluateOutcome} from './Outcome.ts'
 import type {Outcome} from './Outcome'
 import {StageFlow} from './StageFlow.ts'
+import {StageMechanics} from './StageMechanics.ts'
 import {TutorialState} from './TutorialState.ts'
 import {PowerSystem} from './PowerSystem.ts'
 import {BuyAvailableSystem} from './BuyAvailable.ts'
@@ -131,6 +132,7 @@ export class GameSession {
   outcome?:Outcome
   levelScriptComplete=false
   private hadEnemies=false
+  stageMechanics?:StageMechanics
   private stageFlow?:StageFlow
   private mode:GameMode
   private nextId = 1
@@ -307,6 +309,7 @@ export class GameSession {
       if (command.name === 'spawn') for (const spawn of command.spawns ?? []) this.spawn(spawn,time)
       if(command.name==='wave'){this.waveGems.start(this.waves.wave);this.onSound('GUINextWaveIncoming')}
       if(command.name==='signal')this.tutorial?.handle(command.signal_name!,command.signal_params,time)
+      this.stageMechanics?.handle(command)
       this.onCommand(command)
     },true)
   }
@@ -643,7 +646,7 @@ export class GameSession {
     this.pendingWaveCall=true
     if(number>1){const seconds=Math.floor(remaining+.5);this.gold+=seconds;this.powers.earlyWaveBonus(seconds,this.time);this.onCommand({name:'signal',signal_name:'early-wave-called',signal_params:[String(seconds)]})}
   }
-  configureStage(stage:number,tutorialRequired=true){this.waveGems.configure(stage);this.stageFlow=new StageFlow(stage,this.mode,tutorialRequired)}
+  configureStage(stage:number,tutorialRequired=true){this.waveGems.configure(stage);this.stageFlow=new StageFlow(stage,this.mode,tutorialRequired);if(stage>=4)this.stageMechanics=new StageMechanics(this,stage,this.mode,this.random,this.templates)}
   spawnCinematicEnemy(name:string,pathIndex:number,near:Point) {
     const lane=this.level.paths.paths[pathIndex-1][0]
     let index=0,distance=Infinity
@@ -653,6 +656,18 @@ export class GameSession {
     const path=this.level.navigation?new EnemyPath(this.level.paths.paths,this.level.navigation,pathIndex,1):new PathFollower(lane.slice(index))
     if(path instanceof EnemyPath){path.ni=index+1;path.position.x=lane[index].x;path.position.y=lane[index].y}
     const enemy={id:this.nextId++,name,born:this.time,age:0,path,template,hp:5,headingAngle:path instanceof EnemyPath?path.headingToNextNode(template.motion.max_speed):Math.atan2(path.direction.y,path.direction.x)};this.enemies.push(enemy);this.entities?.queue(name,enemy,'enemy')
+  }
+  transformEnemy(enemy:EnemyInstance,name:string){
+    if(!(enemy.path instanceof EnemyPath)||enemy.hp<=0)return
+    const replacement=this.summonEnemy(name,enemy.path,0);replacement.template.enemy.gold=enemy.template.enemy.gold;replacement.template.enemy.lives_cost=enemy.template.enemy.lives_cost
+    for(const blocker of this.barracks.blockers(enemy))this.barracks.releaseKnight(blocker);this.barracks.enemyMelee.states.delete(enemy);enemy.hp=0;enemy.deathHidden=true;enemy.diedAt=this.time;this.entities?.remove(enemy)
+  }
+  summonEnemy(name:string,source:EnemyPath,offset:number){
+    const template=structuredClone(this.templates[name]);template.enemy.gold=0;template.enemy.gems=0
+    const path=new EnemyPath(this.level.paths.paths,this.level.navigation!,source.pi,source.spi)
+    path.ni=Math.min(this.level.paths.paths[path.pi-1][path.spi-1].length,source.ni+offset);Object.assign(path.position,this.level.paths.paths[path.pi-1][path.spi-1][path.ni-1]);path.position.y+=1
+    const hp=template.health.hp_max,enemy={id:this.nextId++,name,born:this.time,age:0,path,template,hp:Array.isArray(hp)?hp[1]:hp,headingAngle:source.headingToNextNode(template.motion.max_speed)}
+    this.entities?.queue(name,enemy,'enemy');this.pendingEnemies.push({enemy,tick:this.tick+1});return enemy
   }
   private spawn(command: SpawnCommand, time: number) {
     const base=this.templates[command.enemy]
@@ -694,6 +709,7 @@ export class GameSession {
     this.outcome??=evaluateOutcome(this.lives,this.mode,this.levelScriptComplete,this.waves.finished,aliveAtLevel)
     const sendWave=this.pendingWaveCall;this.pendingWaveCall=false
     this.waves.advanceTick(this.time,sendWave)
+    this.stageMechanics?.advance()
     this.barracks.dodges.beginTick(this.time)
     if(this.entities){const grid=this.enemySpatial.create('targets',-512/3,0,1024+1024/3,768);for(const b of this.entities.bindingsInOrder('enemy')){const e=b.model as EnemyInstance;if(!this.entities.entity(e)?.pending_removal)this.enemySpatial.insert(grid,e.path.position.x,e.path.position.y,e)}}
     if(!this.entities){this.backgroundSounds.advance(this.time,this.waves.wave);this.creatures.advance(this.time);this.fishing.advance(this.time)}
@@ -716,6 +732,7 @@ export class GameSession {
     this.enemyRanged.advance(this.time,dt,this.enemies,this.barracks.soldiers)
     this.powers.advance(this.time,dt,this.enemies)
     const moveEnemy=(enemy:EnemyInstance)=>{
+      if(this.stageMechanics?.enemies.advanceEnemy(enemy))return
       if(this.enemySkills.advanceShadow(enemy,this.time))return
       if(enemy.hp<=0){this.enemyDeaths.advanceMain(enemy,this.time,()=>this.enemyRanged.runtime.resumeDeath(enemy,this.time)&&this.barracks.enemyMelee.resumeDeath(enemy,this.time));return}
       if(enemy.escapedAt!==undefined)return
@@ -774,6 +791,8 @@ export class GameSession {
           else if(binding.kind==='soldier'){const s=binding.model as SoldierInstance;if(s.name.startsWith('soldier_knights_lvl'))this.barracks.advanceKnightMain(s,this.time,dt,this.towers.sites,this.enemies);else if(s.name.startsWith('soldier_reinforcement'))this.barracks.advanceReinforcementMain(s,this.time,dt,this.towers.sites,this.enemies)}
           else if(binding.kind==='hero'){
             const lifeHero=binding.model as import('./HeroSystem').HeroUnit
+            if(lifeHero.name==='hero_stage_05_alleria'){this.stageMechanics?.allies.advanceHero(lifeHero,dt);continue}
+            if(lifeHero.name==='soldier_alleria_cat'||lifeHero.name==='soldier_nivus_book'){this.stageMechanics?.allies.advanceSummon(lifeHero,dt);continue}
             if(lifeHero.name==='hero_bolin'){
               this.heroes.bolin.begin(lifeHero,this.time)
               if(lifeHero.hp<=0&&!this.heroes.bolin.isAttacking(lifeHero)){if(!this.heroes.life.states.has(lifeHero))this.heroes.bolinRuntime.death(lifeHero);if(this.heroes.life.advance(lifeHero,this.time))continue;this.heroes.advanceHeroGrowth(this.time,lifeHero)}

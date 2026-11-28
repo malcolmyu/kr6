@@ -78,6 +78,7 @@ export class EnemyRangedCombat {
    this.projectiles.splice(i,1)
   }
  }
+ bulletTemplate(name:string){return this.templates[name]}
  private fire(e:EnemyInstance,state:EnemyRangedState,cycle:RangedCycle,time:number){
   const t=cycle.target,vis={flags:t.template.vis?.flags??1025,bans:t.visBans??t.template.vis?.bans??0},a=cycle.attack;if(vis.bans&a.vis_flags||vis.flags&a.vis_bans)return
   const offset=a.bullet_start_offset[0],from={x:e.path.position.x+offset.x*(state.facingLeft?-1:1),y:e.path.position.y+offset.y},hit=cycle.target.template.unit?.hit_offset??{x:0,y:12},to={x:cycle.target.pos.x+hit.x,y:cycle.target.pos.y+hit.y},bullet=this.templates[a.bullet]

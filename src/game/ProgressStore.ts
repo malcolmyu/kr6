@@ -13,7 +13,7 @@ import type {Outcome} from './Outcome'
 import {validatePowerUpgrades} from './PowerUpgrades.ts'
 import type {PowerUpgradeSelection} from './PowerUpgrades'
 export const PROGRESS_KEY='kingdom-rush-6.progress.v1'
-export type Introduction = 'stage1'|'stage2'|'comic2'
+export type Introduction = 'stage1'|'stage2'|'stage5'|'comic2'
 export interface Progress {discoveredEnemies?:string[];heroTeam?:HeroKind[];globalUpgrades?:GlobalUpgradeSelection;onboarding?:Partial<Record<Introduction,true>>;lastPlayed?:{stage:number;mode:GameMode};towers?:TowerLoadoutKind[];heroUpgrades?:Record<string,string[]>;powerUpgrades?:PowerUpgradeSelection;powers?:PowerKind[];powerXp?:Partial<Record<PowerKind,number>>;heroes?:Record<string,number>;levels:Record<string,{campaign?:number;iron?:boolean}>}
 export function parseProgress(text:string|null):Progress {
   const result:Progress={levels:{}}
@@ -21,9 +21,9 @@ export function parseProgress(text:string|null):Progress {
   try {
     const data=JSON.parse(text)
     if(data?.onboarding&&typeof data.onboarding==='object'&&!Array.isArray(data.onboarding)){
-      result.onboarding={};for(const key of ['stage1','stage2','comic2'] as const)if(data.onboarding[key]===true)result.onboarding[key]=true
+      result.onboarding={};for(const key of ['stage1','stage2','stage5','comic2'] as const)if(data.onboarding[key]===true)result.onboarding[key]=true
     }
-    if(Number.isInteger(data?.lastPlayed?.stage)&&data.lastPlayed.stage>=1&&data.lastPlayed.stage<=3&&(data.lastPlayed.mode==='campaign'||data.lastPlayed.mode==='iron'))result.lastPlayed={stage:data.lastPlayed.stage,mode:data.lastPlayed.mode}
+    if(Number.isInteger(data?.lastPlayed?.stage)&&data.lastPlayed.stage>=1&&data.lastPlayed.stage<=6&&(data.lastPlayed.mode==='campaign'||data.lastPlayed.mode==='iron'))result.lastPlayed={stage:data.lastPlayed.stage,mode:data.lastPlayed.mode}
     if(Array.isArray(data?.discoveredEnemies))result.discoveredEnemies=[...new Set<string>(data.discoveredEnemies.filter((n:unknown):n is string=>typeof n==='string').map(normalizeBookEnemy).filter((n:string)=>enemyBookIds.has(n)))]
     const heroTeam=parseHeroTeam(data?.heroTeam);if(heroTeam!==undefined)result.heroTeam=heroTeam
     const towers=parseTowerLoadout(data?.towers);if(towers!==undefined)result.towers=towers
@@ -40,7 +40,7 @@ export function parseProgress(text:string|null):Progress {
     const heroUpgrades:Record<string,string[]>={}
     for(const name of supportedHeroes){const nodes=data?.heroUpgrades?.[name];if(Array.isArray(nodes))heroUpgrades[name]=validateHeroUpgrades(heroUpgradeData,name,Math.max(heroes[name]??0,heroStartingXp(name)),nodes.filter((id:unknown):id is string=>typeof id==='string'))}
     if(Object.keys(heroUpgrades).length)result.heroUpgrades=heroUpgrades
-    for(let stage=1;stage<=3;stage++) {
+    for(let stage=1;stage<=6;stage++) {
       const entry=data?.levels?.[stage]
       if(!entry || typeof entry!=='object')continue
       const clean:{campaign?:number;iron?:boolean}={}
@@ -53,7 +53,7 @@ export function parseProgress(text:string|null):Progress {
   return result
 }
 export function recordVictory(progress:Progress,stage:number,mode:GameMode,outcome:Outcome):Progress {
-  if(outcome.kind!=='victory' || stage<1 || stage>3)return progress
+  if(outcome.kind!=='victory' || stage<1 || stage>6)return progress
   const entry={...progress.levels[stage]}
   if(mode==='campaign')entry.campaign=Math.max(entry.campaign??0,outcome.stars)
   else entry.iron=true
@@ -82,7 +82,7 @@ export function playerLevel(progress:Progress):number {
 
 /** A guide is seen on successful entry, so leaving midway never forces another viewing. */
 export function hasSeenIntroduction(progress:Progress,key:Introduction):boolean {
-  return progress.onboarding?.[key]===true||(key!=='comic2'&&!!progress.levels[key==='stage2'?2:1]?.campaign)
+  return progress.onboarding?.[key]===true||(key!=='comic2'&&!!progress.levels[key==='stage5'?5:key==='stage2'?2:1]?.campaign)
 }
 export function recordIntroduction(progress:Progress,key:Introduction):Progress {
   return progress.onboarding?.[key]?progress:{...progress,onboarding:{...progress.onboarding,[key]:true}}
